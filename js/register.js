@@ -1,12 +1,5 @@
-// register.js - works with register.html
-// 4 account types: donor, recipient, staff (hospital), admin
-
-fillSelect("bloodGroup", GROUPS, "B+");
-fillSelect("area", AREAS, "Mirpur");
-
 var roleRadios = document.querySelectorAll('input[name="role"]');
 
-// show only the fields that this role needs
 function updateFields() {
   var role = document.querySelector('input[name="role"]:checked').value;
   document.getElementById("bloodGroupBox").classList.toggle("hide", role === "staff" || role === "admin");
@@ -20,8 +13,8 @@ updateFields();
 
 document.getElementById("registerForm").addEventListener("submit", function (e) {
   e.preventDefault();
+  var form = this;
 
-  // 1. read the values
   var role = document.querySelector('input[name="role"]:checked').value;
   var name = document.getElementById("name").value.trim();
   var email = document.getElementById("email").value.trim().toLowerCase();
@@ -35,7 +28,6 @@ document.getElementById("registerForm").addEventListener("submit", function (e) 
   var confirm = document.getElementById("confirm").value;
   var terms = document.getElementById("terms").checked;
 
-  // 2. validation (the first problem is shown)
   if (name.length < 3) {
     showMsg("Enter your full name (at least 3 letters)", "error");
     return;
@@ -56,8 +48,8 @@ document.getElementById("registerForm").addEventListener("submit", function (e) 
     showMsg("Last donation date cannot be in the future", "error");
     return;
   }
-  if (role === "admin" && adminCode !== ADMIN_CODE) {
-    showMsg("Wrong admin access code", "error");
+  if (role === "admin" && adminCode === "") {
+    showMsg("Enter the admin access code", "error");
     return;
   }
   if (password.length < 8) {
@@ -73,46 +65,12 @@ document.getElementById("registerForm").addEventListener("submit", function (e) 
     return;
   }
 
-  // 3. email must be new
-  var users = getUsers();
-  for (var j = 0; j < users.length; j++) {
-    if (users[j].email === email) {
-      showMsg("This email is already registered", "error");
-      return;
+  sendForm(form, "auth/register", function (res) {
+    if (res.success) {
+      showMsg("Account created! Taking you to login...", "success");
+      window.location.href = res.redirect;
+    } else {
+      showMsg(res.message, "error");
     }
-  }
-
-  // 4. save the new user
-  var needsBlood = (role === "donor" || role === "recipient");
-  var newUser = {
-    id: Date.now(),
-    name: name,
-    email: email,
-    phone: phone,
-    password: password,          // plain text only in this demo; PHP will use password_hash()
-    role: role,
-    bloodGroup: needsBlood ? bloodGroup : "",
-    area: role === "admin" ? "" : area,
-    status: role === "staff" ? "pending" : "active",   // staff must wait for the admin
-    available: true,
-    lastDonated: role === "donor" ? (lastDonated || null) : null,
-    createdAt: new Date().toISOString().slice(0, 10)
-  };
-  if (role === "staff") newUser.hospital = hospital;
-  users.push(newUser);
-  saveUsers(users);
-
-  // the admin is told about a staff account waiting for approval
-  if (role === "staff") {
-    notifyRole("admin", "New staff account waiting for approval: " + name);
-  }
-
-  if (role === "staff") {
-    showMsg("Account created. You can sign in after the admin approves it.", "success");
-  } else {
-    showMsg("Account created! Taking you to login...", "success");
-  }
-  setTimeout(function () {
-    window.location.href = "login.html";
-  }, role === "staff" ? 2200 : 1200);
+  });
 });

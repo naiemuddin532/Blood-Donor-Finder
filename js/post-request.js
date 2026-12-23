@@ -1,16 +1,8 @@
-// post-request.js - works with post-request.html
-
-var user = initPage("recipient");
-
-fillSelect("group", GROUPS, user.bloodGroup);
-fillSelect("area", AREAS, user.area);
-
-// right side: how many people will get the alert
 function updateAlerts() {
   var group = document.getElementById("group").value;
   var area = document.getElementById("area").value;
-  var donors = matchingDonors(group, area).length;
-  var banks = bloodBanks(area).length;
+  var donors = DONORS[group + "|" + area] || 0;
+  var banks = BANKS[area] || 0;
 
   document.getElementById("alertBadge").textContent = group;
   document.getElementById("alertDonors").textContent = donors + " available " + group + " donor" + (donors === 1 ? "" : "s");
@@ -24,33 +16,18 @@ updateAlerts();
 
 document.getElementById("postForm").addEventListener("submit", function (e) {
   e.preventDefault();
-
   var hospital = document.getElementById("hospital").value.trim();
   var units = Number(document.getElementById("units").value);
-  var hours = Number(document.querySelector('input[name="hours"]:checked').value);
 
-  if (hospital.length < 3) {
-    showMsg("Enter the hospital name", "error");
-    return;
-  }
-  if (!(units >= 1 && units <= 10)) {
-    showMsg("Units must be between 1 and 10", "error");
-    return;
-  }
+  if (hospital.length < 3) { showMsg("Enter the hospital name", "error"); return; }
+  if (!(units >= 1 && units <= 10)) { showMsg("Units must be between 1 and 10", "error"); return; }
 
-  var result = createRequest(user, {
-    bloodGroup: document.getElementById("group").value,
-    area: document.getElementById("area").value,
-    hospital: hospital,
-    units: units,
-    hours: hours,
-    targetDonorId: null      // null = area-wide request
+  sendForm(this, "request/create", function (res) {
+    if (res.success) {
+      showMsg(res.message, "success");
+      window.location.href = res.redirect;
+    } else {
+      showMsg(res.message, "error");
+    }
   });
-
-  if (!result.ok) {
-    showMsg(result.error, "error");
-    return;
-  }
-  showMsg("Request sent! Matching donors and blood banks were alerted.", "success");
-  setTimeout(function () { window.location.href = "my-requests.html"; }, 1200);
 });
